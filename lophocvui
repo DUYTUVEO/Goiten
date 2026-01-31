@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lớp Học Vui Nhộn - Phiên Bản Trắc Nghiệm Pháo Hoa</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        :root {
+            --primary-color: #FF9A9E; 
+            --secondary-color: #FECFEF;
+            --accent-color: #84fab0;
+            --text-color: #555555;
+            --bg-gradient: linear-gradient(120deg, #84fab0 0%, #8fd3f4 100%);
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            margin: 0; padding: 0;
+            width: 100vw; height: 100vh;
+            overflow: hidden; display: flex; flex-direction: column;
+            user-select: none; -webkit-user-select: none;
+        }
+
+        /* --- MÀN HÌNH BẮT ĐẦU --- */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.98); z-index: 1000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+
+        .start-content {
+            background: white; padding: 25px; border-radius: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            max-width: 800px; width: 90%; border: 4px solid var(--primary-color);
+            text-align: center;
+        }
+
+        .input-row { display: flex; gap: 20px; width: 100%; margin: 15px 0; text-align: left; }
+        .input-group { flex: 1; display: flex; flex-direction: column; }
+        .input-group label { font-weight: 700; color: var(--primary-color); margin-bottom: 8px; }
+        .start-textarea {
+            width: 100%; height: 150px; border: 2px dashed #8fd3f4; border-radius: 15px; padding: 10px;
+            font-family: 'Quicksand'; font-size: 13px; background: #f9ffff; resize: none;
+            user-select: text; -webkit-user-select: text;
+        }
+
+        .cute-btn {
+            background: linear-gradient(to right, #ff9a9e 0%, #fecfef 99%);
+            border: none; padding: 12px 40px; font-size: 18px; color: white;
+            border-radius: 50px; cursor: pointer; font-weight: 700; transition: transform 0.2s;
+        }
+
+        /* --- BỐ CỤC CHÍNH --- */
+        .main-container {
+            display: grid; width: 100%; height: 100%; padding: 15px; box-sizing: border-box; gap: 15px;
+            grid-template-columns: 1fr 300px;
+            grid-template-rows: 110px 1fr 70px; 
+            grid-template-areas: "top top" "cam list" "bot bot";
+        }
+
+        .top-bar {
+            grid-area: top; background: var(--glass-bg); border-radius: 20px;
+            display: flex; align-items: center; backdrop-filter: blur(8px);
+            border: 2px solid white; overflow: hidden; position: relative;
+        }
+
+        .animal-carousel {
+            display: flex; gap: 15px; transition: transform 0.1s;
+            align-items: center; position: absolute; left: 50%;
+        }
+
+        .animal-avatar {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border-radius: 15px; min-width: 80px; padding: 8px; opacity: 0.5; transform: scale(0.85);
+        }
+        .animal-avatar.active-card {
+            opacity: 1; transform: scale(1.15); border: 3px solid var(--accent-color); z-index: 10;
+        }
+
+        .camera-stage {
+            grid-area: cam; position: relative; background: #000;
+            border-radius: 25px; overflow: hidden; border: 4px solid white;
+        }
+
+        video, canvas { position: absolute; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+        /* --- VÙNG HIỂN THỊ TRẮC NGHIỆM --- */
+        #winner-overlay {
+            position: absolute; top: 50%; left: 50%; width: 90%;
+            transform: translate(-50%, -50%) scale(0); text-align: center;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 50; display: flex; flex-direction: column; align-items: center;
+        }
+        #winner-overlay.show { transform: translate(-50%, -50%) scale(1); }
+        .winner-animal { font-size: 80px; }
+        .winner-name {
+            font-size: 32px; font-weight: 800; background: white;
+            padding: 5px 25px; border-radius: 50px; border: 3px solid var(--primary-color);
+        }
+        .winner-question {
+            margin-top: 15px; background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            color: white; padding: 15px; border-radius: 20px; font-size: 20px; font-weight: 700; border: 3px solid white;
+        }
+        #winner-choices {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 500px; margin-top: 15px;
+        }
+        .choice-item {
+            background: white; border: 2px solid var(--accent-color); padding: 12px;
+            border-radius: 15px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .choice-item.correct { background-color: #2ecc71 !important; color: white !important; transform: scale(1.05); }
+        .choice-item.incorrect { background-color: #e74c3c !important; color: white !important; }
+        .choice-item.disabled { pointer-events: none; }
+
+        .sidebar {
+            grid-area: list; background: rgba(255,255,255,0.8); border-radius: 25px; padding: 15px;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        .star-list { list-style: none; padding: 0; overflow-y: auto; }
+        .star-item {
+            background: white; margin-bottom: 5px; padding: 8px; border-radius: 10px;
+            display: flex; justify-content: space-between; font-weight: bold; font-size: 13px;
+        }
+
+        .bottom-bar {
+            grid-area: bot; display: flex; justify-content: space-between; align-items: center;
+            background: white; border-radius: 50px; padding: 0 25px;
+        }
+
+        /* Modal cài đặt */
+        #settings-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95); z-index: 2000; justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; padding: 25px; border-radius: 25px; width: 90%; max-width: 700px;
+            border: 3px solid var(--accent-color); display: flex; flex-direction: column; gap: 15px;
+        }
+
+        @media (max-width: 768px) {
+            .main-container { display: flex; flex-direction: column; }
+            .sidebar { display: none; }
+            #winner-choices { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <div class="start-content">
+            <h1 style="color: var(--primary-color);">🌻 Lớp Học Vui Nhộn 🌻</h1>
+            <p>Sử dụng ngón trỏ ☝️ để quay số. Định dạng câu hỏi: Câu hỏi | *Đáp án đúng | Sai | Sai</p>
+            <div class="input-row">
+                <div class="input-group">
+                    <label>📝 Học sinh:</label>
+                    <textarea id="start-student-list" class="start-textarea">An
+Bình
+Chi
+Dũng</textarea>
+                </div>
+                <div class="input-group">
+                    <label>❓ Câu hỏi:</label>
+                    <textarea id="start-question-list" class="start-textarea">1+1 bằng mấy? | 1 | *2 | 3 | 4
+Con gì có vòi? | *Voi | Hổ | Sư tử | Khỉ</textarea>
+                </div>
+            </div>
+            <button class="cute-btn" onclick="saveAndStart()">BẮT ĐẦU ▶️</button>
+            <div id="loading-status" style="margin-top:10px; font-weight:bold; color:#888;"></div>
+        </div>
+    </div>
+
+    <div id="settings-modal">
+        <div class="modal-content">
+            <div style="display:flex; gap:15px;">
+                <div style="flex:1"><h3>Học sinh</h3><textarea id="student-list-input" style="width:100%; height:200px;"></textarea></div>
+                <div style="flex:1"><h3>Câu hỏi</h3><textarea id="question-list-input" style="width:100%; height:200px;"></textarea></div>
+            </div>
+            <button class="cute-btn" onclick="saveSettings()">LƯU & ĐÓNG</button>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="top-bar">
+            <div style="position:absolute; top:5px; left:50%; transform:translateX(-50%); z-index:20; color:var(--primary-color);">▼</div>
+            <div class="animal-carousel" id="animal-track"></div>
+        </div>
+
+        <div class="camera-stage">
+            <video id="input_video" autoplay playsinline muted></video>
+            <canvas id="output_canvas"></canvas>
+            <div id="winner-overlay">
+                <div class="winner-animal" id="winner-animal">🦁</div>
+                <div class="winner-name" id="winner-name">Tên</div>
+                <div style="width: 100%; max-width: 500px;">
+                    <div class="winner-question" id="winner-question">Câu hỏi</div>
+                    <div id="winner-choices"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <h2 style="color:var(--primary-color); text-align:center; margin:0;">🏆 Bảng Vàng</h2>
+            <ul class="star-list" id="star-list"></ul>
+        </div>
+
+        <div class="bottom-bar">
+            <div id="status-text" style="font-weight:700;">🎥 Đang khởi động...</div>
+            <div>
+                <button onclick="toggleMute()" id="mute-btn" style="border:none; background:none; font-size:20px; cursor:pointer;">🔊</button>
+                <button onclick="openSettings()" style="border:none; background:none; font-size:20px; cursor:pointer;">⚙️</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ANIMALS = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🐤', '🦄', '🐝'];
+        let students = [], questions = [], recentWinners = [];
+        let isSpinning = false, isShowingResult = false, hasAnswered = false;
+        let spinTimer = null, spinIndex = 0, candidatesForSpin = [];
+        let magicParticles = [], fireworkParticles = [];
+        let wandX = 0, wandY = 0, missingHandFrames = 0;
+        let audioCtx, isMuted = false;
+
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const statusText = document.getElementById('status-text');
+        const winnerOverlay = document.getElementById('winner-overlay');
+        const track = document.getElementById('animal-track');
+
+        // --- KHỞI TẠO DỮ LIỆU ---
+        function loadSavedData() {
+            const s = localStorage.getItem('class_students');
+            const q = localStorage.getItem('class_questions');
+            if(s) { document.getElementById('start-student-list').value = s; document.getElementById('student-list-input').value = s; }
+            if(q) { document.getElementById('start-question-list').value = q; document.getElementById('question-list-input').value = q; }
+        }
+        window.onload = loadSavedData;
+
+        function saveAndStart() {
+            const sRaw = document.getElementById('start-student-list').value;
+            const qRaw = document.getElementById('start-question-list').value;
+            localStorage.setItem('class_students', sRaw);
+            localStorage.setItem('class_questions', qRaw);
+            students = sRaw.split('\n').map(x => x.trim()).filter(x => x);
+            questions = qRaw.split('\n').map(x => x.trim()).filter(x => x);
+            if(students.length > 0) startApp();
+        }
+
+        // --- ÂM THANH ---
+        function initAudio() { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        function playTone(f, t, d, v=0.1) {
+            if(!audioCtx || isMuted) return;
+            const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+            o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+            g.gain.setValueAtTime(v, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + d);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + d);
+        }
+
+        // --- HIỆU ỨNG HẠT (Magic & Pháo hoa) ---
+        class Particle {
+            constructor(x, y, color, speed=5, gravity=0) {
+                this.x = x; this.y = y; this.color = color; this.life = 1;
+                this.gravity = gravity;
+                const angle = Math.random() * Math.PI * 2;
+                this.vx = Math.cos(angle) * (Math.random() * speed);
+                this.vy = Math.sin(angle) * (Math.random() * speed);
+            }
+            update() { this.vy += this.gravity; this.x += this.vx; this.y += this.vy; this.life -= 0.02; }
+            draw(ctx) { ctx.globalAlpha = this.life; ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, 3, 0, 7); ctx.fill(); }
+        }
+
+        function launchFireworks(x, y) {
+            const colors = ['#FF0', '#F0F', '#0FF', '#0F0', '#FFF'];
+            for(let i=0; i<100; i++) fireworkParticles.push(new Particle(x, y, colors[i%5], 8, 0.15));
+        }
+
+        // --- VÒNG QUAY ---
+        function updateCarouselUI() {
+            track.innerHTML = '';
+            const list = isSpinning ? candidatesForSpin : students;
+            list.forEach((name, i) => {
+                const div = document.createElement('div'); div.className = 'animal-avatar'; div.id = `avatar-${i}`;
+                const animal = ANIMALS[(name.charCodeAt(0) + name.length) % ANIMALS.length];
+                div.innerHTML = `<div style="font-size:30px">${animal}</div><div style="font-size:12px; font-weight:700">${name}</div>`;
+                track.appendChild(div);
+            });
+            centerCarousel(spinIndex);
+        }
+
+        function centerCarousel(index) {
+            const active = document.getElementById(`avatar-${index}`);
+            if(!active) return;
+            Array.from(track.children).forEach(c => c.classList.remove('active-card'));
+            active.classList.add('active-card');
+            track.style.transform = `translateX(${-active.offsetLeft - active.offsetWidth/2}px)`;
+        }
+
+        function startSpinning() {
+            if(students.length === 0 || isSpinning) return;
+            isSpinning = true; statusText.innerText = "⚡ Đang quay...";
+            candidatesForSpin = [...students].sort(() => Math.random()-0.5);
+            while(candidatesForSpin.length < 15) candidatesForSpin = candidatesForSpin.concat(students);
+            spinIndex = 0; updateCarouselUI();
+            spinTimer = setInterval(() => {
+                spinIndex = (spinIndex + 1) % candidatesForSpin.length;
+                centerCarousel(spinIndex);
+                playTone(600, 'triangle', 0.05, 0.02);
+            }, 80);
+        }
+
+        function stopSpinning() {
+            clearInterval(spinTimer); isSpinning = false;
+            const winner = candidatesForSpin[spinIndex];
+            showResult(winner);
+        }
+
+        // --- HIỂN THỊ KẾT QUẢ & TRẮC NGHIỆM ---
+        function showResult(name) {
+            isShowingResult = true; hasAnswered = false;
+            const animal = ANIMALS[(name.charCodeAt(0) + name.length) % ANIMALS.length];
+            const raw = questions[Math.floor(Math.random()*questions.length)] || "Chúc mừng! | *Đúng";
+            const parts = raw.split('|').map(p => p.trim());
+            
+            document.getElementById('winner-animal').innerText = animal;
+            document.getElementById('winner-name').innerText = name;
+            document.getElementById('winner-question').innerText = parts[0];
+            
+            const container = document.getElementById('winner-choices');
+            container.innerHTML = '';
+            parts.slice(1).forEach((choice) => {
+                const isCorrect = choice.startsWith('*');
+                const btn = document.createElement('div'); btn.className = 'choice-item';
+                btn.innerText = choice.replace('*', '');
+                btn.onclick = () => {
+                    if(hasAnswered) return; hasAnswered = true;
+                    document.querySelectorAll('.choice-item').forEach(b => b.classList.add('disabled'));
+                    if(isCorrect) {
+                        btn.classList.add('correct'); playTone(1000, 'sine', 0.5, 0.2);
+                        launchFireworks(canvasElement.width/2, canvasElement.height/2);
+                    } else {
+                        btn.classList.add('incorrect'); playTone(200, 'sawtooth', 0.5, 0.2);
+                    }
+                };
+                container.appendChild(btn);
+            });
+
+            winnerOverlay.classList.add('show');
+            const li = document.createElement('li'); li.className = 'star-item';
+            li.innerHTML = `<span>${animal} ${name}</span><span>⭐</span>`;
+            document.getElementById('star-list').prepend(li);
+
+            setTimeout(() => {
+                winnerOverlay.classList.remove('show'); isShowingResult = false;
+                statusText.innerText = "Giơ ngón trỏ ☝️ để tiếp tục!";
+            }, 12000);
+        }
+
+        // --- XỬ LÝ CAMERA & MEDIAPIPE ---
+        function onResults(results) {
+            canvasElement.width = videoElement.clientWidth; canvasElement.height = videoElement.clientHeight;
+            canvasCtx.save(); canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            let isFingerUp = false;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const lm = results.multiHandLandmarks[0];
+                const isIdxUp = lm[8].y < lm[6].y;
+                const isOthersDown = lm[12].y > lm[10].y && lm[16].y > lm[14].y;
+                
+                if (isIdxUp && isOthersDown) {
+                    isFingerUp = true;
+                    const tx = lm[8].x * canvasElement.width; const ty = lm[8].y * canvasElement.height;
+                    wandX += (tx - wandX) * 0.2; wandY += (ty - wandY) * 0.2;
+                    magicParticles.push(new Particle(wandX, wandY, '#FFD700', 3));
+                }
+            }
+
+            magicParticles = magicParticles.filter(p => p.life > 0);
+            magicParticles.forEach(p => { p.update(); p.draw(canvasCtx); });
+            fireworkParticles = fireworkParticles.filter(p => p.life > 0);
+            fireworkParticles.forEach(p => { p.update(); p.draw(canvasCtx); });
+            canvasCtx.restore();
+
+            if(isFingerUp) {
+                missingHandFrames = 0; if(!isSpinning && !isShowingResult) startSpinning();
+            } else if(isSpinning) {
+                missingHandFrames++; if(missingHandFrames > 15) stopSpinning();
+            }
+        }
+
+        const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/${file}`});
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+        hands.onResults(onResults);
+
+        async function startApp() {
+            initAudio(); document.getElementById('loading-status').innerText = "Đang mở Camera...";
+            updateCarouselUI();
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode:'user', width:1280, height:720}});
+                videoElement.srcObject = stream;
+                document.getElementById('start-screen').style.display = 'none';
+                statusText.innerText = "Giơ ngón trỏ ☝️ để bắt đầu!";
+                const camera = new Camera(videoElement, {onFrame: async () => { await hands.send({image: videoElement}); }});
+                camera.start();
+            } catch (e) { alert("Lỗi camera: " + e.message); }
+        }
+
+        function toggleMute() { isMuted = !isMuted; document.getElementById('mute-btn').innerText = isMuted ? '🔇' : '🔊'; }
+        function openSettings() { document.getElementById('settings-modal').style.display = 'flex'; }
+        function saveSettings() {
+            localStorage.setItem('class_students', document.getElementById('student-list-input').value);
+            localStorage.setItem('class_questions', document.getElementById('question-list-input').value);
+            location.reload();
+        }
+    </script>
+</body>
+</html>
